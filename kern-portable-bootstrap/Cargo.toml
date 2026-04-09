@@ -1,0 +1,23 @@
+[package]
+name = "kern-portable-bootstrap"
+version = "1.0.20"
+edition = "2021"
+license = "GPL-3.0"
+description = "Windows bootstrap: project .kern/ env, delegate to local kern.exe; releases host install payloads"
+repository = "https://github.com/entrenchedosx/kern-installer-src"
+
+[lib]
+name = "kern_portable_bootstrap"
+path = "src/lib.rs"
+
+[dependencies]
+flate2 = "1.0"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+time = { version = "0.3", features = ["formatting"] }
+tar = "0.4"
+thiserror = "1.0"
+toml = "0.8"
+zip = "0.6"

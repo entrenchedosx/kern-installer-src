@@ -1,0 +1,19 @@
+[package]
+name = "kern-portable"
+version = "1.0.20"
+edition = "2021"
+license = "GPL-3.0"
+description = "kern-portable.exe — CLI entry (requireAdministrator: UAC + symlink privilege for kargo unpack)"
+repository = "https://github.com/entrenchedosx/kern-installer-src"
+
+[[bin]]
+name = "kern-portable"
+path = "src/main.rs"
+# Admin manifest would make `cargo test` try to run the bin test harness (Windows error 740).
+test = false
+
+[dependencies]
+kern-portable-bootstrap = { path = "../kern-portable-bootstrap" }
+
+[build-dependencies]
+winres = "0.1"

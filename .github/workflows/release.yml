@@ -1,0 +1,74 @@
+# Tag v* on this repo: build kern-portable.exe, pull matching payload from entrenchedosx/kern,
+# regenerate kern-SHA256SUMS for the portable trio, publish all assets on this repo's release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build bootstrapper
+        run: cargo build --release
+
+      - name: Download matching release assets from Kern (entrenchedosx/kern)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $kern = "entrenchedosx/kern"
+          New-Item -ItemType Directory -Force -Path _payload | Out-Null
+          gh release download $tag -R $kern -D _payload `
+            -p kern-core.exe `
+            -p kern-runtime.zip `
+            -p "kargo-$tag.tar.gz" `
+            -p kargo-SHA256SUMS
+          if (-not (Test-Path "_payload/kern-core.exe")) { throw "kern-core.exe missing on $kern release $tag" }
+          if (-not (Test-Path "_payload/kern-runtime.zip")) { throw "kern-runtime.zip missing" }
+          if (-not (Test-Path "_payload/kargo-$tag.tar.gz")) { throw "kargo tarball missing" }
+          if (-not (Test-Path "_payload/kargo-SHA256SUMS")) { throw "kargo-SHA256SUMS missing" }
+
+      - name: Write kern-SHA256SUMS (portable trio)
+        shell: pwsh
+        run: |
+          $lines = @()
+          foreach ($name in @("kern-core.exe", "kern-runtime.zip")) {
+            $p = Join-Path "_payload" $name
+            $h = (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += "$h *$name"
+          }
+          $boot = "target/release/kern-portable.exe"
+          $h3 = (Get-FileHash $boot -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lines += "$h3 *kern-portable.exe"
+          $lines | Set-Content -Encoding ascii kern-SHA256SUMS
+
+      - name: Stage files for upload
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "target/release/kern-portable.exe" "release-assets/"
+          Copy-Item "_payload/kern-core.exe" "release-assets/"
+          Copy-Item "_payload/kern-runtime.zip" "release-assets/"
+          Copy-Item "_payload/kargo-$tag.tar.gz" "release-assets/"
+          Copy-Item "_payload/kargo-SHA256SUMS" "release-assets/"
+          Copy-Item "kern-SHA256SUMS" "release-assets/"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
